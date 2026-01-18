@@ -5,6 +5,7 @@ class Windows {
     static var focusedWindowIndex = Int(0)
     static var hoveredWindowIndex: Int?
     private static var lastWindowActivityType = WindowActivityType.none
+    private static var tiledGroupsByLeaderId = [CGWindowID: [Window]]()
 
     /// Updates windows "lastFocusOrder" to ensure unique values based on window z-order.
     /// Windows are ordered by their position in Spaces.windowsInSpaces() results,
@@ -348,6 +349,11 @@ class Windows {
                 }
             }
         }
+        if Preferences.groupTiledWindows && !Preferences.onlyShowApplications() {
+            applyTiledGrouping()
+        } else {
+            tiledGroupsByLeaderId.removeAll()
+        }
     }
 
     private static func refreshIfWindowShouldBeShownToTheUser(_ window: Window) {
@@ -395,6 +401,48 @@ class Windows {
             return true
         }
         return sortedWindows.first { $0.shouldShowTheUser }
+    }
+
+    static func tiledGroup(for window: Window) -> [Window]? {
+        guard let cgWindowId = window.cgWindowId else { return nil }
+        return tiledGroupsByLeaderId[cgWindowId]
+    }
+
+    private static func applyTiledGrouping() {
+        tiledGroupsByLeaderId.removeAll()
+        let candidates = list.filter { window in
+            window.shouldShowTheUser &&
+                !window.isWindowlessApp &&
+                !window.isMinimized &&
+                !window.isHidden &&
+                !window.isFullscreen &&
+                window.position != nil &&
+                window.size != nil &&
+                window.cgWindowId != nil &&
+                window.application.bundleURL != App.bundleURL
+        }
+        guard candidates.count > 1 else { return }
+
+        let grouping = TiledWindowGrouping()
+        let groups = grouping.groups(for: candidates)
+        for group in groups where group.count > 1 {
+            guard let leader = selectTiledGroupLeader(group),
+                  let leaderId = leader.cgWindowId else { continue }
+            tiledGroupsByLeaderId[leaderId] = group
+            for window in group where window.cgWindowId != leaderId {
+                window.shouldShowTheUser = false
+            }
+        }
+    }
+
+    private static func selectTiledGroupLeader(_ windows: [Window]) -> Window? {
+        let sorted = windows.sorted { (window1, window2) -> Bool in
+            if window1.lastFocusOrder != window2.lastFocusOrder {
+                return window1.lastFocusOrder < window2.lastFocusOrder
+            }
+            return window1.creationOrder < window2.creationOrder
+        }
+        return sorted.first
     }
 }
 

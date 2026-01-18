@@ -206,8 +206,18 @@ class Window {
             // macOS bug: when switching to a System Preferences window in another space, it switches to that space,
             // but quickly switches back to another window in that space
             // You can reproduce this buggy behaviour by clicking on the dock icon, proving it's an OS bug
+            let tiledNeighbors: [Window] = Preferences.groupTiledWindows
+                ? (Windows.tiledGroup(for: self) ?? []).filter { $0.cgWindowId != self.cgWindowId }
+                : []
             BackgroundWork.accessibilityCommandsQueue.addOperation { [weak self] in
                 guard let self else { return }
+                if !tiledNeighbors.isEmpty {
+                    tiledNeighbors.forEach { neighbor in
+                        if let element = neighbor.axUiElement {
+                            try? element.focusWindow()
+                        }
+                    }
+                }
                 var psn = ProcessSerialNumber()
                 GetProcessForPID(self.application.pid, &psn)
                 _SLPSSetFrontProcessWithOptions(&psn, self.cgWindowId!, SLPSMode.userGenerated.rawValue)

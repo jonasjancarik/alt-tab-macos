@@ -10,6 +10,7 @@ class CustomizeStyleSheet: SheetWindow {
     var alignThumbnails: TableGroupView.Row!
     var titleTruncation: TableGroupView.Row!
     var showAppsOrWindows: TableGroupView.Row!
+    var groupTiledWindows: TableGroupView.Row!
     var showTitles: TableGroupView.Row!
     var showTitlesRowInfo: TableGroupView.RowInfo!
 
@@ -65,6 +66,14 @@ class CustomizeStyleSheet: SheetWindow {
                 self.toggleAppNamesWindowTitles()
                 self.showAppsOrWindowsIllustratedImage()
             }) + [showAppWindowsInfo])
+        let groupInfo = LabelAndControl.makeInfoButton(onMouseEntered: { (event, view) in
+            Popover.shared.show(event: event, positioningView: view,
+                message: NSLocalizedString("Group adjacent tiled windows into a single switcher item.", comment: ""))
+        }, onMouseExited: { (_, _) in
+            Popover.shared.hide()
+        })
+        groupTiledWindows = TableGroupView.Row(leftTitle: NSLocalizedString("Group tiled windows", comment: ""),
+            rightViews: [LabelAndControl.makeCheckbox("groupTiledWindows"), groupInfo])
         showTitles = TableGroupView.Row(leftTitle: NSLocalizedString("Show titles", comment: ""),
             rightViews: [LabelAndControl.makeDropdown(
                 "showTitles", ShowTitlesPreference.allCases, extraAction: { _ in
@@ -122,6 +131,7 @@ class CustomizeStyleSheet: SheetWindow {
         view.addRow(showAppsOrWindows, onMouseEntered: { event, view in
             self.showAppsOrWindowsIllustratedImage()
         })
+        view.addRow(groupTiledWindows)
         view.addNewTable()
         showTitlesRowInfo = view.addRow(showTitles, onMouseEntered: { event, view in
             self.showAppsOrWindowsIllustratedImage()
